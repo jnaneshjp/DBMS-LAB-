@@ -1,0 +1,6 @@
+psycopg[binary,pool]>=3.2
+fastapi
+uvicorn
+pymongo
+python-dotenv
+httpx

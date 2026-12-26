@@ -1,0 +1,22 @@
+# The two databases of FraudTrace. Start them with: docker compose up -d
+name: fraudtrace
+services:
+  postgres:
+    image: postgres:16
+    container_name: fraudtrace-postgres
+    environment:
+      POSTGRES_USER: ${PG_OWNER_USER}
+      POSTGRES_PASSWORD: ${PG_OWNER_PASSWORD}
+      POSTGRES_DB: ${PG_DATABASE}
+    ports: ["127.0.0.1:${PG_PORT}:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    shm_size: 512mb
+    command: postgres -c shared_buffers=512MB -c work_mem=32MB -c max_connections=150 -c max_wal_size=4GB
+  mongo:
+    image: mongo:8.0
+    container_name: fraudtrace-mongo
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongodata:/data/db"]
+volumes:
+  pgdata:
+  mongodata:
