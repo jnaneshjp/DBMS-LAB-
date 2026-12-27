@@ -1,0 +1,61 @@
+{
+  "date": "26 December 2026",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1360P",
+  "queries": [
+    {
+      "name": "Trace of one theft",
+      "with": {
+        "ms": 1.79,
+        "blocks": 485,
+        "all_ms": [
+          2.51,
+          1.54,
+          1.79
+        ]
+      },
+      "without": {
+        "ms": 1102.8,
+        "blocks": 124257,
+        "all_ms": [
+          1130.71,
+          1077.93,
+          1102.8
+        ]
+      },
+      "times_faster": 616
+    },
+    {
+      "name": "Check of one payment, all six rules",
+      "with": {
+        "ms": 1.12,
+        "blocks": 107,
+        "all_ms": [
+          0.87,
+          1.18,
+          1.12
+        ]
+      },
+      "without": {
+        "ms": 955.88,
+        "blocks": 173497,
+        "all_ms": [
+          1155.32,
+          955.88,
+          838.46
+        ]
+      },
+      "times_faster": 853
+    }
+  ],
+  "posting": {
+    "payments": 300,
+    "median_ms": 5.08,
+    "p95_ms": 8.92
+  },
+  "payments_in_table": 1085785,
+  "indexes": [
+    "txn_from_time",
+    "txn_to_time"
+  ],
+  "note": "1,085,785 payments. The middle of three runs."
+}

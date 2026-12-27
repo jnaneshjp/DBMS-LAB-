@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FraudTrace design reference</title>
+<meta name="claude:search" content="Clickable design reference for FraudTrace, a DBMS lab project that follows stolen money through mule accounts. A metro-style map joins the theft story to 13 database concept stops. Each stop has a working demo, its SQL, words to say and a viva question. Runs on sample data.">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Design plan: a metro map. White ground, thick flat lines, signage type.
+   Red is always the stolen money. The four other lines are the four parts of the DBMS syllabus,
+   and each stop page, SQL board and button takes the colour of its line. Light only: it reads best on a projector. */
+:root{color-scheme:light;--paper:#fff;--zone:#f1f3f5;--ink:#000;--soft:#4a5057;--hair:#cdd2d8;--ok:#00803c;--bad:#d6001c;
+--gut:clamp(16px,3vw,44px);--sans:Overpass,"Segoe UI",Arial,sans-serif;--mono:"Overpass Mono",Consolas,monospace}
+:root,[data-line=red]{--line:#d6001c;--deep:#4a000a;--on:#fff;--tint:#ffb4bd;--wash:#fdeaec}
+[data-line=purple]{--line:#7a2a8f;--deep:#34103f;--on:#fff;--tint:#e6bff1;--wash:#f4eaf7}
+[data-line=green]{--line:#00803c;--deep:#05371e;--on:#fff;--tint:#96e6b6;--wash:#e6f4ec}
+[data-line=yellow]{--line:#f6b500;--deep:#3a2a00;--on:#000;--tint:#ffd75e;--wash:#fff6da}
+[data-line=pink]{--line:#cf2366;--deep:#470a24;--on:#fff;--tint:#ffb3cd;--wash:#fcebf1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 var(--sans);overflow-x:clip}
+h1,h2,h3,p,ol,ul{margin:0}h1{font-weight:800;line-height:1.05;letter-spacing:-.01em}h2{font-size:22px;line-height:1.2}h3{font-size:18px;line-height:1.3}
+a{color:inherit}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--hair);vertical-align:top}th{font-weight:600;color:var(--soft);font-size:15px}
+td.num{white-space:nowrap}.num{text-align:right;padding-right:22px}td:last-child,th:last-child{padding-right:0}.scroll{overflow-x:auto}.soft{color:var(--soft)}
+button,select{font:600 16px/1.2 var(--sans);min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);color:var(--ink);cursor:pointer}
+button.go{background:var(--line);border-color:var(--line);color:var(--on)}button.dark{background:var(--ink);color:#fff}
+button[aria-pressed=true]{background:var(--ink);color:#fff}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #0a66ff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Header */
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:9px var(--gut);background:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;text-decoration:none}
+header nav{display:flex;gap:20px;margin-right:auto}header nav a{font-weight:600;text-decoration:none;padding:9px 0;border-bottom:4px solid transparent}header nav a[aria-current]{border-color:var(--bad)}
+header label{font-size:15px;color:var(--soft)}header select{border-width:1px;padding:0 8px;margin-left:6px}
+
+/* Home map */
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 52px;align-items:center;padding:12px var(--gut) 10px}
+.hero h1{font-size:clamp(38px,4.3vw,62px)}.hero .row{margin-top:10px}
+.map{display:block;width:100%;height:auto;padding:0 var(--gut)}
+.map text{font-family:var(--sans)}.map .n{font-weight:700;font-size:18px}.map .c{font-size:16px;fill:var(--soft)}
+.map .story{font-weight:800;font-size:20px}.map a{text-decoration:none}.map a:hover .n,.map a:hover .story{text-decoration:underline}
+.map .ln{fill:none;stroke-linecap:round;stroke-linejoin:round}.map a:focus-visible{outline:3px solid #0a66ff;outline-offset:4px}
+.maplist{display:none;padding:8px var(--gut)}
+.maplist section{position:relative;padding:0 0 18px 34px}.maplist section::before{content:"";position:absolute;left:8px;top:6px;bottom:0;width:10px;background:var(--line)}
+.maplist a{display:block;padding:9px 0;text-decoration:none;font-weight:700;position:relative}.maplist a::before{content:"";position:absolute;left:-31px;top:12px;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #000}
+.maplist a span{display:block;font-weight:400;color:var(--soft);font-size:16px}
+.ask{background:var(--zone);padding:28px var(--gut) 34px;margin-top:10px}.ask h2{margin-bottom:10px}.ask table{max-width:960px}.ask td{border-color:#d9dde2}.ask a{font-weight:600}
+
+/* Band and stage, shared by the theft page and every stop */
+.band{background:var(--line);color:var(--on);padding:18px var(--gut);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 36px;align-items:center}
+.band h1{font-size:clamp(30px,3.6vw,46px)}.band p{font-size:19px;margin-top:4px}
+.strip{display:flex;align-items:center}.strip a{width:26px;height:26px;border-radius:50%;background:var(--line);border:4px solid currentColor;position:relative;flex:none}
+.strip a+a{margin-left:38px}.strip a+a::before{content:"";position:absolute;right:22px;top:5px;width:38px;height:8px;background:currentColor}.strip a[aria-current]{background:currentColor}
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);min-height:calc(100vh - 176px)}
+.demo{padding:20px var(--gut) 28px}.demo>*+*{margin-top:14px}
+aside{display:flex;flex-direction:column}
+.board{background:var(--deep);color:#fff;padding:16px 24px 20px}.board h2{font-size:16px;color:var(--tint);display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.board pre{margin:10px 0 0;font:clamp(14.5px,.92vw,18px)/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:max(396px,54vh);overflow-y:auto}.board .key{background:rgba(255,255,255,.18);box-shadow:-8px 0 0 rgba(255,255,255,.18),8px 0 0 rgba(255,255,255,.18)}.board b{color:var(--tint);font-weight:600}.board i{opacity:.75}
+.notes{background:var(--wash);padding:18px 24px 24px;flex:1}.notes h2{font-size:16px;font-weight:600;color:var(--soft)}.notes .say{font-size:19px;line-height:1.45;margin:6px 0 16px}
+details{border-top:2px solid var(--ink);padding-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}details p{margin-top:4px}
+body.quiet .notes{display:none}body.quiet .board,body.presenting .board{flex:1}body.quiet .board pre,body.presenting .board pre{max-height:none}
+.stops{display:flex;justify-content:space-between;gap:12px;padding:14px var(--gut);background:var(--zone)}.stops a{font-weight:600}
+
+/* Result line under a demo */
+.out{border-left:0;padding:12px 16px;background:var(--zone);min-height:50px}.out.bad{background:#fdeaec}.out.good{background:#e6f4ec}.out strong{font-weight:700}
+.pill{display:inline-block;font-weight:700;font-size:15px;padding:1px 9px;border:2px solid var(--ink);border-radius:3px;background:#fff}.pill.HIGH{background:var(--bad);border-color:var(--bad);color:#fff}.pill.MEDIUM{background:#f6b500;border-color:#f6b500}
+mark{background:#ffe08a;color:inherit;padding:0 3px}
+
+/* Present bar */
+#present{position:fixed;inset:auto 0 0 0;background:#000;color:#fff;padding:12px var(--gut) 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 28px;align-items:center;z-index:5}
+#present[hidden]{display:none}#present ol{grid-column:1/-1;list-style:none;padding:0;display:flex;height:14px;align-items:center;background:linear-gradient(var(--bad),var(--bad)) center/100% 6px no-repeat;justify-content:space-between}
+#present li{width:14px;height:14px;border-radius:50%;background:#000;border:3px solid #fff}#present li.done{background:#fff}#present p{font-size:20px;line-height:1.4}
+#present button{background:#000;color:#fff;border-color:#fff}#present button.go{background:#fff;color:#000;border-color:#fff}body.quiet #present p span{display:none}
+body.presenting{padding-bottom:150px}body.presenting .notes{display:none}
+
+@media (max-width:900px){.stage,.hero,.band{grid-template-columns:minmax(0,1fr)}.stage{min-height:0}.map.wide{display:none}.maplist{display:block}
+header nav{order:5;flex:1 1 200px;margin:0;gap:16px}.brand{margin-right:auto}header label{display:none}#notesBtn{order:6;padding:0 10px;font-size:15px}#present{grid-template-columns:minmax(0,1fr)}#present p{font-size:17px}body.presenting{padding-bottom:230px}}
+@media (max-width:600px){table{font-size:15px}th{font-size:14px}th,td{padding-right:8px}.num{padding-right:9px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#map"><svg width="46" height="22" viewBox="0 0 46 22" aria-hidden="true"><path d="M8 11H38" stroke="#d6001c" stroke-width="8"/><circle cx="9" cy="11" r="6.5" fill="#fff" stroke="#000" stroke-width="4"/><circle cx="37" cy="11" r="6.5" fill="#fff" stroke="#000" stroke-width="4"/></svg>FraudTrace</a>
+  <nav aria-label="Pages"><a href="#map">Map</a><a href="#theft">The theft</a><a href="#results">Results</a></nav>
+  <label>Logged in as<select id="who"><option value="kavya">Inspector Kavya</option><option value="rohan">Analyst Rohan</option><option value="auditor">Auditor</option></select></label>
+  <button id="notesBtn" aria-pressed="false">Hide my notes</button>
+  <button id="presentBtn" class="dark">Present</button>
+</header>
+<main id="view" aria-live="off"></main>
+<div id="present" hidden><ol></ol><p></p><div class="row"><button id="pBack">Back</button><button id="pNext" class="go">Next</button><button id="pEnd">End</button></div></div>
+
+<script>
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rs = n => (n < 0 ? '-' : '') + '₹' + Math.abs(n).toLocaleString('en-IN');
+const wait = ms => new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : ms));
+const KW = 'SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ON|JOIN|CROSS|LATERAL|GROUP BY|ORDER BY|HAVING|UNION ALL|UNION|WITH RECURSIVE|WITH|CYCLE|SET|USING|INSERT INTO|VALUES|UPDATE|DELETE|CREATE|TABLE|VIEW|INDEX|POLICY|FUNCTION|TRIGGER|CONSTRAINT|CHECK|PRIMARY KEY|FOREIGN KEY|REFERENCES|UNIQUE|DEFERRABLE|INITIALLY DEFERRED|FOR EACH ROW|FOR UPDATE|FOR SELECT|BEGIN|COMMIT|ROLLBACK|ISOLATION LEVEL|SERIALIZABLE|OVER|PARTITION BY|RANGE|PRECEDING|INTERVAL|LEAST|LAG|SUM|COUNT|MIN|DISTINCT|EXECUTE|FORMAT|RETURN QUERY|RETURNS|EXPLAIN|ANALYZE|BUFFERS|DO NOTHING|CONFLICT|LIMIT|EXISTS|AFTER|ALTER|ENABLE|ROW LEVEL SECURITY|TO|DESC';
+const paint = sql => esc(sql).replace(new RegExp(`(--[^\\n]*)|\\b(${KW})\\b`, 'g'), (m, c, k) => c ? `<i>${c}</i>` : `<b>${k}</b>`);
+const level = n => n >= 60 ? 'HIGH' : n >= 35 ? 'MEDIUM' : 'LOW';
+const table = (cols, rows, num = []) => `<div class="scroll"><table><thead><tr>${cols.map((c, i) => `<th${num.includes(i) ? ' class="num"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${num.includes(i) ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+/* ---------- api: sample answers ----------
+   In the real app each function becomes a fetch() to the endpoint beside it. Every answer comes from the database
+   and carries the exact statement that ran and its time: {sql, ms, ...}. Nothing on the page may be made up. */
+const later = (x, ms = 250) => wait(ms).then(() => x);
+const api = {
+  attempt: k => later(BREAKS.find(b => b.k === k)),                                   // POST /api/lab/break/{k}
+  transfer: crash => later({ok: !crash}),                                             // POST /api/lab/transfer {crash}
+  race: mode => later(RACE[mode], 100),                                               // POST /api/lab/race/{mode}
+  pay: (n, amount) => later(amount === 2500 ? {txn: 58670, isNew: n === 1} : {error: 'key pay-7f3a was already used for a different payment'}), // POST /api/lab/pay {key, amount}
+  detect: acc => later(DETECT[acc], 0),                                               // GET  /api/lab/detect/{account}
+  rule: code => later(RULES[code]),                                                   // POST /api/lab/rule {code}
+  cases: who => later(CASES.filter(c => who === 'auditor' || c.who === who), 100),    // GET  /api/cases, run as that user
+  sharedDevices: () => later([{device: 'd-71', accounts: ['M2', 'M4'], events: 9}])   // GET  /api/lab/shared-devices (MongoDB)
+};
+
+/* ---------- sample data ---------- */
+const TABLES = { // name: [column, row, kind, columns]. * = primary key, > = foreign key, u = unique
+  phone: [0, 0, '', 'phone_number text *, is_verified boolean'],
+  customer_phone: [0, 1, 'link', 'customer_id bigint * >customer, phone_number text * >phone, registered_on date, is_primary boolean'],
+  customer: [0, 2, '', 'customer_id bigint *, first_name text, last_name text, email text u, kyc_status text, created_at timestamptz'],
+  account_device: [0, 4, 'link', 'account_id bigint * >account, device_id bigint * >device, first_seen timestamptz, last_seen timestamptz'],
+  device: [0, 5, '', 'device_id bigint *, fingerprint text u, device_type text, os text'],
+  account_ip: [0, 6, 'link', 'account_id bigint * >account, ip inet * >ip_address, first_seen timestamptz, last_seen timestamptz'],
+  ip_address: [0, 7, '', 'ip inet *, city text, country text, is_vpn boolean'],
+  account: [1, 3, '', 'account_id bigint *, account_number text u, customer_id bigint >customer, account_type text, status text, opened_at timestamptz, balance numeric(14,2), held_amount numeric(14,2)'],
+  ledger_entry: [2, 1, 'weak', 'txn_id bigint * >txn, entry_no int *, account_id bigint >account, entry_type text, amount numeric(14,2)'],
+  txn: [2, 3, '', 'txn_id bigint *, from_account bigint >account, to_account bigint >account, amount numeric(14,2), txn_type text, channel text, status text, created_at timestamptz'],
+  idempotency_key: [2, 5, '', 'idem_key text *, request_hash text, txn_id bigint u >txn, response jsonb, created_at timestamptz'],
+  detection_rule: [3, 1, '', 'rule_id bigint *, rule_code text u, rule_name text, description text, threshold numeric, weight int, sql_definition text'],
+  alert: [3, 3, '', 'alert_id bigint *, rule_id bigint >detection_rule, txn_id bigint >txn, account_id bigint >account, risk_score int, status text, evidence jsonb, case_id bigint >fraud_case, created_at timestamptz'],
+  case_account: [3, 5, 'link', 'case_id bigint * >fraud_case, account_id bigint * >account, role_in_case text, hop_depth int, attributed_amount numeric(14,2)'],
+  audit_log: [4, 0, '', 'log_id bigint *, prev_log_id bigint u >audit_log, action text, entity_type text, entity_id bigint, actor_investigator_id bigint >investigator, payload jsonb, entry_hash text, logged_at timestamptz'],
+  investigator: [4, 1, '', 'investigator_id bigint *, name text, email text u, designation text'],
+  fraud_case: [4, 3, '', 'case_id bigint *, investigator_id bigint >investigator, priority text, status text, opened_at timestamptz, closed_at timestamptz'],
+  case_note: [4, 5, 'weak', 'case_id bigint * >fraud_case, note_no int *, investigator_id bigint >investigator, note_text text, created_at timestamptz'],
+  decision: [4, 6, '', 'decision_id bigint *, case_id bigint >fraud_case, account_id bigint >account, investigator_id bigint >investigator, decision_type text, amount numeric(14,2), reason text, decided_at timestamptz']
+};
+const BREAKS = [
+  {k: 'negative', t: 'Pay minus ₹500', key: 'CHECK (amount', by: 'CHECK constraint', sql: "INSERT INTO txn (from_account, to_account, amount)\nVALUES (11, 12, -500);\n\n-- stopped by\nCONSTRAINT amount_must_be_positive\n  CHECK (amount > 0)", err: 'new row for relation "txn" violates check constraint "amount_must_be_positive"'},
+  {k: 'self', t: 'Pay yourself', key: 'CHECK (from', by: 'CHECK constraint', sql: "INSERT INTO txn (from_account, to_account, amount)\nVALUES (11, 11, 500);\n\n-- stopped by\nCONSTRAINT accounts_must_differ\n  CHECK (from_account <> to_account)", err: 'new row for relation "txn" violates check constraint "accounts_must_differ"'},
+  {k: 'ghost', t: 'Open an account for nobody', key: 'REFERENCES', by: 'Foreign key', sql: "INSERT INTO account (account_number, customer_id)\nVALUES ('4028110099', 999999);\n\n-- stopped by\ncustomer_id bigint REFERENCES customer", err: 'insert or update on table "account" violates foreign key constraint "account_customer_id_fkey"'},
+  {k: 'unbalanced', t: 'Debit ₹10,000, credit ₹9,000', key: ['COMMIT;', 'DEFERRABLE'], by: 'Deferred trigger, at COMMIT', sql: "BEGIN;\nINSERT INTO ledger_entry VALUES\n  (900, 1, 11, 'DEBIT', 10000);\nINSERT INTO ledger_entry VALUES\n  (900, 2, 12, 'CREDIT', 9000);\nCOMMIT;  -- the check runs here\n\nCREATE CONSTRAINT TRIGGER ledger_balanced\n  AFTER INSERT ON ledger_entry\n  DEFERRABLE INITIALLY DEFERRED\n  FOR EACH ROW EXECUTE FUNCTION check_balanced();", err: 'payment 900 is not balanced: debits 10000.00, credits 9000.00'},
+  {k: 'delete', t: 'Delete a posted payment', key: 'BEFORE UPDATE', by: 'Trigger', sql: "DELETE FROM txn WHERE txn_id = 58667;\n\n-- stopped by\nCREATE TRIGGER txn_append_only\n  BEFORE UPDATE OR DELETE ON txn\n  FOR EACH ROW EXECUTE FUNCTION no_change();", err: 'txn is append-only: DELETE is not allowed'}
+];
+const RACE = {
+  none: {name: 'No lock', ok: 100, stored: 600, ledger: -9000, made: 9600, sql: "-- every request does this at the same time\nSELECT balance FROM account WHERE account_id = 40;\n-- app: 1000 >= 100, so allow it\nUPDATE account SET balance = 900\nWHERE account_id = 40;"},
+  lock: {name: 'Row lock', ok: 10, stored: 0, ledger: 0, made: 0, sql: "BEGIN;\n-- the others wait at this line\nSELECT balance FROM account\nWHERE account_id = 40 FOR UPDATE;\n-- app: is balance >= 100?\nUPDATE account SET balance = balance - 100\nWHERE account_id = 40;\nCOMMIT;  -- the next request gets the row"},
+  ser: {name: 'SERIALIZABLE', ok: 10, stored: 0, ledger: 0, made: 0, sql: "BEGIN ISOLATION LEVEL SERIALIZABLE;\nSELECT balance FROM account WHERE account_id = 40;\nUPDATE account SET balance = balance - 100\nWHERE account_id = 40;\nCOMMIT;\n-- if PostgreSQL answers 40001, run it all again"}
+};
+const DETECT = {
+  M1: {id: 12, in: 200000, at: '14:02', rows: [['14:08', 'M2', 70000], ['14:10', 'M3', 65000], ['14:12', 'M4', 60000]], rules: [['New account, large credit', 25], ['Passed the money on', 35], ['Paid 3 new people', 25]], why: 'M1 opened 3 days ago, received ₹2,00,000 and sent almost all of it on within 10 minutes.'},
+  M5: {id: 16, in: 192000, at: '14:31 to 14:40', rows: [], rules: [['New account, large credit', 25]], why: 'M5 has not moved the money yet, so only one rule fires. The rules alone would miss it. The trace will not.'},
+  Asha: {id: 31, in: 120000, at: '10:00', rows: [['10:20', 'Rent', 30000], ['10:25', 'SIP', 20000], ['10:31', 'Family', 50000]], rules: [['Passed the money on', 35]], why: 'Asha received ₹1,20,000 and sent 83 percent on, but her account is 4 years old and she has paid these people for months.'}
+};
+const RULES = {
+  PASS_THROUGH: {hits: ['M1', 'M2', 'M3', 'M4', 'Asha'], sql: "SELECT c.to_account, c.txn_id\nFROM txn c\nCROSS JOIN LATERAL (\n  SELECT sum(o.amount) AS sent FROM txn o\n  WHERE o.from_account = c.to_account\n    AND o.created_at > c.created_at\n    AND o.created_at <= c.created_at + interval '60 minutes') o\nWHERE c.amount >= 20000 AND o.sent >= 0.8 * c.amount\n  AND ($1 IS NULL OR c.to_account = ANY ($1))\n  AND c.created_at >= $2"},
+  NEW_ACCOUNT_LARGE_CREDIT: {hits: ['M1', 'M2', 'M3', 'M4', 'M5'], sql: "SELECT t.to_account, t.txn_id\nFROM txn t JOIN account a ON a.account_id = t.to_account\nWHERE t.amount >= 50000\n  AND t.created_at < a.opened_at + interval '14 days'\n  AND ($1 IS NULL OR t.to_account = ANY ($1))\n  AND t.created_at >= $2"},
+  STRUCTURING: {hits: [], sql: "SELECT from_account, txn_id FROM (\n  SELECT from_account, txn_id, created_at, count(*) OVER (\n    PARTITION BY from_account ORDER BY created_at\n    RANGE interval '24 hours' PRECEDING) AS n\n  FROM txn WHERE channel = 'ATM'\n    AND amount BETWEEN 45000 AND 49999) w\nWHERE n >= 3 AND ($1 IS NULL OR from_account = ANY ($1))\n  AND created_at >= $2"}
+};
+const CASES = [{id: 1, who: 'kavya', by: 'Inspector Kavya', acc: 'XXXXXX1002', p: 'HIGH', s: 'Open'}, {id: 2, who: 'rohan', by: 'Analyst Rohan', acc: 'XXXXXX7731', p: 'MEDIUM', s: 'Open'}, {id: 3, who: 'rohan', by: 'Analyst Rohan', acc: 'XXXXXX4410', p: 'LOW', s: 'Closed'}];
+const EVENTS = [
+  {account: 'M2', type: 'LOGIN', at: '13:40', device: 'd-71', ip: '10.4.1.9', method: 'PIN', success: true},
+  {account: 'M4', type: 'PAYEE_ADDED', at: '13:52', device: 'd-71', payee: {name: 'M5', bank: 'RVB'}},
+  {account: 'Ravi', type: 'SIM_CHANGED', at: '13:15', old_sim: '..4410', new_sim: '..9027', city: 'Pune'}
+];
+
+/* ---------- the 13 stops ---------- */
+const LINES = {purple: 'Design', green: 'Transactions', yellow: 'Queries', pink: 'Security and NoSQL'};
+const STOPS = [
+  {id: 'er-model', line: 'purple', name: 'ER model', cap: '19 tables', demo: erDemo, what: '15 entity sets and 4 many-to-many relationships become 19 tables.',
+   say: 'Every entity in our ER diagram became a table. The four many-to-many relationships, like which account used which device, became tables of their own with both foreign keys as the primary key. Account sits in the middle, because payments, devices, alerts and cases all point to it.',
+   q: 'Why is ledger_entry a weak entity?', a: 'It has no key of its own. It is identified by its payment’s txn_id plus an entry number, and it cannot exist without that payment.'},
+  {id: 'normal-forms', line: 'purple', name: 'Normal forms', cap: 'every fact once', demo: nfDemo, what: 'One messy sheet, cleaned in three steps, so every fact is stored once.',
+   say: 'The sheet repeats the holder’s name for every case. In 2NF, each fact moves to the table whose key decides it. In 3NF we also removed severity, because it depends on the risk score and not on the key. The database works it out in a view.',
+   q: 'Is your schema in BCNF?', a: 'Yes. In all 19 tables, every determinant is a candidate key. In alert, for example, alert_id decides every column, and severity is not stored.'},
+  {id: 'constraints', line: 'purple', name: 'Constraints and triggers', short: 'Constraints', cap: 'keys, checks, triggers', demo: breakDemo, what: 'The database refuses bad data, even if the app has a bug.',
+   say: 'Here we try to break the data on purpose. CHECK and foreign keys stop wrong values at once. The balance rule needs both ledger rows, so it is a deferred trigger that runs at COMMIT.',
+   q: 'Why is the balance check deferred?', a: 'The debit and the credit are two inserts. After the first one, the payment is always unbalanced, so the check has to wait until COMMIT.'},
+  {id: 'acid-ledger', line: 'green', name: 'ACID and the ledger', cap: 'all or nothing', demo: acidDemo, what: 'A payment happens completely or not at all.',
+   say: 'One payment is one transaction: a debit, a credit and two balance updates. When we cut the power after the debit, PostgreSQL rolls everything back, so no money disappears.',
+   q: 'How do you know the balances are right?', a: 'The ledger is the source of truth. The view v_balance_check compares each stored balance with credits minus debits, and it must return no rows.'},
+  {id: 'concurrency', line: 'green', name: 'Concurrency', cap: '100 at the same time', demo: raceDemo, what: '100 people withdraw ₹100 from a ₹1,000 account at the same moment.',
+   say: 'With no lock, many requests read the same ₹1,000 before anyone updates it. That is a lost update, and the bank loses money. FOR UPDATE makes them queue for the row, so exactly 10 succeed.',
+   q: 'Row lock or SERIALIZABLE?', a: 'Both are correct here. A row lock makes the others wait. SERIALIZABLE lets them run and cancels the ones that conflict, so the app has to retry when it gets error 40001.'},
+  {id: 'safe-retries', line: 'green', name: 'Safe retries', cap: 'pay only once', demo: retryDemo, what: 'Tap Pay five times on a bad network, and pay once.',
+   say: 'The app sends a key with every payment. The key is a primary key, so only the first request can insert it. Every repeat gets the same payment number back.',
+   q: 'What if two retries arrive at the same moment?', a: 'The second insert waits for the first transaction, because the key is unique. Then it finds the key and returns the payment that is already stored.'},
+  {id: 'detection-rules', line: 'yellow', name: 'Detection rules', cap: 'window functions', demo: detectDemo, what: 'A window function reads each payment together with the ones around it.',
+   say: 'M1 received ₹2,00,000. The window function adds up what M1 sent in the next hour, and it reaches 97.5 percent, so the pass-through rule fires. Asha also passes most of her salary on, but only one rule fires for her, so she stays at medium.',
+   q: 'Why a window function and not GROUP BY?', a: 'GROUP BY turns the rows into one. A window function keeps every payment and puts the running total beside it, so we can see when the limit was crossed.'},
+  {id: 'dynamic-sql', line: 'yellow', name: 'Dynamic SQL', cap: 'rules as data', demo: ruleDemo, what: 'Each rule is stored as text in a table and run when it is needed.',
+   say: 'The SQL of every rule is a row in detection_rule. The function run_rule looks it up and executes it. The account ids and the date go in through USING, so nothing a user types becomes part of the SQL.',
+   q: 'How do you prevent SQL injection here?', a: 'The user only picks a rule code, which is used to look up a row. Values are passed as parameters, never joined into the text, and only the owner can edit the rules.'},
+  {id: 'indexes', line: 'yellow', name: 'Indexes', cap: 'fast lookups', demo: indexDemo, what: 'Find one account’s payments without reading the whole table.',
+   say: 'Without the index, PostgreSQL reads every block of the table. With a B-tree on account and time, it goes from the root to the right leaf and reads only a few blocks. The trace does this lookup at every hop.',
+   q: 'Why is the account first in the index and the time second?', a: 'The query fixes one account and then asks for a range of times. With the account first, all the matching rows sit next to each other in the index.'},
+  {id: 'recursive-trace', line: 'yellow', name: 'Recursive trace', cap: 'hop by hop', demo: traceDemo, what: 'A query that uses its own result to find the next hop.',
+   say: 'The first part finds the theft. The second part joins the result back to the payments table to find the next hop, and repeats until nothing new comes back. The time rule matters: M3 paid ₹30,000 before the stolen money arrived, so that payment is not on the trail.',
+   q: 'What stops it from running forever?', a: 'Three things. It only follows later payments, it stops after 6 hops, and the CYCLE clause ends a path that comes back to an account it has already visited.'},
+  {id: 'row-security', line: 'pink', name: 'Row-level security', cap: 'only your own cases', demo: rowDemo, what: 'Same query, different user, different rows.',
+   say: 'Kavya and Rohan run the same SELECT, with no WHERE clause, and each gets only their own cases. The policy is inside the database, so the web page cannot forget it. Account numbers come from a masked view.',
+   q: 'Is this filter in your Python code?', a: 'No. Python only tells the database who is logged in. The row-level security policy adds the filter to every query on that table.'},
+  {id: 'audit-chain', line: 'pink', name: 'Audit chain', cap: 'edits show up', demo: chainDemo, what: 'Each entry stores the fingerprint of the entry before it.',
+   say: 'Every entry has a SHA-256 hash of its own contents plus the previous hash. When we secretly change one old entry, its hash no longer matches, and the check names that exact entry.',
+   q: 'Is this a blockchain?', a: 'It uses the same idea of linked hashes, but in one database. There is no network of computers and no consensus.'},
+  {id: 'mongodb-events', line: 'pink', name: 'MongoDB events', cap: 'NoSQL documents', demo: mongoDemo, what: 'Login events have different shapes, so they are stored as documents.',
+   say: 'A login, a new payee and a SIM change carry different details. In one SQL table, nearly half the cells would be empty. MongoDB keeps each event as its own document, and this aggregation finds one device used by two mule accounts.',
+   q: 'Why not keep the money in MongoDB too?', a: 'Our ledger depends on foreign keys, constraints and joins between many tables, and PostgreSQL enforces all of them. The events only need to be stored fast and searched by account, device and time.'}
+];
+
+/* ---------- home ---------- */
+const STORY = [['The bank', 100, 0], ['Payment posts', 330, 1], ['Alert fires', 575, 3], ['Money is traced', 820, 4], ['Money is held', 1040, 5]];
+const MAP_LINES = {purple: ['M52 62H72L100 90V372', 40], green: ['M282 62H302L330 90V432', 270], yellow: ['M527 62H547L575 90V378L609 412H786L820 378V176', 515], pink: ['M992 62H1012L1040 90V432', 980]};
+const AT = {'er-model': [100, 134], 'normal-forms': [100, 206], constraints: [100, 372], 'acid-ledger': [330, 176], concurrency: [330, 368], 'safe-retries': [330, 432], 'detection-rules': [575, 176], 'dynamic-sql': [640, 412, 1], indexes: [756, 412, 1], 'recursive-trace': [820, 176], 'row-security': [1040, 176], 'audit-chain': [1040, 368], 'mongodb-events': [1040, 432]};
+function home(el) {
+  const colour = {purple: '#7a2a8f', green: '#00803c', yellow: '#f6b500', pink: '#cf2366'};
+  el.innerHTML = `<div class="hero"><h1>Follow the stolen money</h1><div><p>₹2,00,000 leaves Ravi’s account and passes through five mule accounts in under an hour. The red line is the theft. The other lines are the database ideas that catch it.</p>
+    <div class="row"><button class="go" id="startTheft">Start the theft</button><button id="practise">Practise with notes</button></div></div></div>
+  <svg class="map wide" viewBox="0 40 1240 432" role="group" aria-label="Map of the theft and the 13 database stops">
+    ${Object.entries(MAP_LINES).map(([k, [d]]) => `<path class="ln" d="${d}" stroke="${colour[k]}" stroke-width="13"/>`).join('')}
+    <path class="ln" d="M24 290H1210" stroke="#d6001c" stroke-width="20"/>
+    ${Object.entries(MAP_LINES).map(([k, [, x]]) => { const w = LINES[k].length * 9.4 + 26; return `<rect x="${x - 26}" y="46" width="${w}" height="32" rx="4" fill="${colour[k]}"/><text x="${x - 26 + w / 2}" y="68" text-anchor="middle" font-size="17" font-weight="700" fill="${k === 'yellow' ? '#000' : '#fff'}">${LINES[k]}</text>`; }).join('')}
+    ${STOPS.map(s => { const [x, y, below] = AT[s.id]; return `<a href="#${s.id}"><rect x="${below ? x - 56 : x - 16}" y="${y - 18}" width="${below ? 112 : 196}" height="${below ? 66 : 42}" fill="transparent"/><circle cx="${x}" cy="${y}" r="10.5" fill="#fff" stroke="#000" stroke-width="4.5"/>
+      <text class="n" x="${below ? x : x + 24}" y="${below ? y + 34 : y + 1}" ${below ? 'text-anchor="middle"' : ''}>${s.short || s.name}</text><text class="c" x="${below ? x : x + 24}" y="${below ? y + 52 : y + 19}" ${below ? 'text-anchor="middle"' : ''}>${s.cap}</text></a>`; }).join('')}
+    ${STORY.map(([n, x]) => `<a href="#theft"><rect x="${x - 20}" y="250" width="214" height="62" fill="transparent"/><circle cx="${x}" cy="290" r="17" fill="#fff" stroke="#000" stroke-width="6.5"/><text class="story" x="${x + 28}" y="272">${n}</text></a>`).join('')}
+  </svg>
+  <div class="maplist"><section data-line="red"><a href="#theft">The theft<span>Post it, trace it, hold the money</span></a></section>${Object.entries(LINES).map(([k, n]) => `<section data-line="${k}"><h2>${n}</h2>${STOPS.filter(s => s.line === k).map(s => `<a href="#${s.id}">${s.name}<span>${s.cap}</span></a>`).join('')}</section>`).join('')}</div>
+  <div class="ask"><h2>What the lab sheet asks for, and the stop that shows it</h2>${table(['The lab sheet asks for', 'Where to see it'], [
+    ['ER model and relational schema', ['er-model']], ['Normalisation up to 3NF', ['normal-forms']], ['Integrity constraints and triggers', ['constraints']], ['Complex SQL queries', ['detection-rules', 'recursive-trace', 'indexes']], ['Transactions and concurrency', ['acid-ledger', 'concurrency', 'safe-retries']], ['Database programming with dynamic SQL', ['dynamic-sql']], ['Security', ['row-security', 'audit-chain']], ['SQL and NoSQL together', ['mongodb-events']], ['A recent technology', ['audit-chain']]
+  ].map(([a, ids]) => [a, ids.map(i => `<a href="#${i}">${STOPS.find(s => s.id === i).name}</a>`).join(', ')]))}</div>`;
+  $('#startTheft', el).onclick = () => location.hash = 'theft';
+  $('#practise', el).onclick = () => present(0, true);
+}
+
+/* ---------- money map, used by the theft page and the trace stop ---------- */
+const EDGES = [
+  {id: 'e1', hop: 1, d: 'M52 180H200', t: '₹2,00,000', x: 126, y: 160}, {id: 'e2', hop: 2, d: 'M200 180L320 60H400', t: '₹70,000', x: 272, y: 88, a: 'end'}, {id: 'e3', hop: 2, d: 'M200 180H400', t: '₹65,000', x: 318, y: 166}, {id: 'e4', hop: 2, d: 'M200 180L320 300H400', t: '₹60,000', x: 272, y: 284, a: 'end'},
+  {id: 'e5', hop: 3, d: 'M400 60H570L690 180', t: '₹69,000', x: 622, y: 88, a: 'start'}, {id: 'e6', hop: 3, d: 'M400 180H690', t: '₹64,000', x: 604, y: 166}, {id: 'e7', hop: 3, d: 'M400 300H570L690 180', t: '₹59,000', x: 622, y: 284, a: 'start'}, {id: 'e8', hop: 4, d: 'M690 180H816', t: '4 × ₹48,000', x: 756, y: 156}];
+const NODES = {ravi: [52, 180, 'Ravi', 'victim', 52, 222, 'middle'], m1: [200, 180, 'M1', '3 days old', 208, 224, 'end'], m2: [400, 60, 'M2', '4 days old', 424, 32, 'start'], m3: [400, 180, 'M3', '5 days old', 400, 224, 'middle'], m4: [400, 300, 'M4', '2 days old', 424, 334, 'start'], m5: [690, 180, 'M5', '6 days old', 676, 236, 'start'], atm: [816, 180, 'ATM', 'cash-out', 816, 222, 'middle']};
+/* state: {posted: edge ids already paid, stolen: edge ids on the trail, blocked: edge ids refused, links: show shared device and phone, held, risk: {M1: 85}} */
+function moneyMap(st) {
+  const on = (l, id) => (l || []).includes(id), touched = new Set(['ravi']);
+  const ends = {e1: 'm1', e2: 'm2', e3: 'm3', e4: 'm4', e5: 'm5', e6: 'm5', e7: 'm5', e8: 'atm'};
+  Object.keys(ends).forEach(e => on(st.stolen, e) && touched.add(ends[e]));
+  return `<div class="scroll"><svg class="map" style="padding:0;min-width:640px" viewBox="8 8 852 352" role="img" aria-label="Accounts as stops, payments as lines">
+  <path class="ln" d="M400 180L460 120H478" stroke="${st.wrong ? '#d6001c' : '#8b949d'}" stroke-width="7" stroke-dasharray="${st.wrong ? '' : '2 13'}"/><circle cx="480" cy="120" r="9" fill="#fff" stroke="#6b747d" stroke-width="4"/><text class="c" x="496" y="116" font-weight="700">Earlier payee</text><text class="c" x="496" y="135">₹30,000 at 11:10</text>
+  ${st.links ? `<path class="ln" d="M400 60C312 110 312 250 400 300" stroke="#7a2a8f" stroke-width="5" stroke-dasharray="1 11"/><text x="336" y="114" text-anchor="end" font-size="16" fill="#7a2a8f" font-weight="700">same</text><text x="332" y="132" text-anchor="end" font-size="16" fill="#7a2a8f" font-weight="700">device</text><path class="ln" d="M400 180L460 240H478" stroke="#7a2a8f" stroke-width="5" stroke-dasharray="1 11"/><circle cx="480" cy="240" r="9" fill="#fff" stroke="#7a2a8f" stroke-width="4"/><text x="496" y="237" font-size="16" font-weight="700" fill="#7a2a8f">M6</text><text x="496" y="255" font-size="16" fill="#7a2a8f">M3’s phone</text>` : ''}
+  ${EDGES.map(e => { const red = on(st.stolen, e.id), no = on(st.blocked, e.id), up = on(st.posted, e.id);
+    return red || up || no ? `<path class="ln${red && on(st.fresh, e.id) ? ' draw' : ''}" pathLength="100" d="${e.d}" stroke="${red ? '#d6001c' : no ? '#000' : '#59626b'}" stroke-width="${red ? 13 : 8}" ${no ? 'stroke-dasharray="1.5 6" pathLength="100"' : ''}/>` : `<path class="ln" d="${e.d}" stroke="#e4e7ea" stroke-width="6"/>`; }).join('')}
+  ${EDGES.map(e => on(st.stolen, e.id) || on(st.posted, e.id) || on(st.blocked, e.id) ? `<text x="${e.x}" y="${e.y}" text-anchor="${e.a || 'middle'}" font-size="17" font-weight="700" stroke="#fff" stroke-width="5" paint-order="stroke">${e.t}</text>` : '').join('')}
+  ${st.blocked ? '<path d="M742 167L768 193M768 167L742 193" stroke="#d6001c" stroke-width="8" stroke-linecap="round"/><text x="755" y="216" text-anchor="middle" font-size="17" font-weight="700" fill="#d6001c">Refused</text>' : ''}
+  ${Object.entries(NODES).map(([k, [x, y, n, c, tx, ty, an]]) => `<circle cx="${x}" cy="${y}" r="15" fill="${touched.has(k) && st.stolen?.length ? '#d6001c' : '#fff'}" stroke="#000" stroke-width="6"/><text x="${tx}" y="${ty}" text-anchor="${an}" font-size="21" font-weight="800">${n}</text><text class="c" x="${tx}" y="${ty + 20}" text-anchor="${an}">${k === 'm5' && st.held ? '₹1,92,000 on hold' : st.risk?.[n] ? `risk ${st.risk[n]}, ${level(st.risk[n]).toLowerCase()}` : c}</text>`).join('')}
+  </svg></div>`;
+}
+
+/* ---------- the theft ---------- */
+const TRACE_SQL = `WITH RECURSIVE trail AS (
+  -- start: the theft
+  SELECT txn_id, from_account, to_account,
+         amount, created_at, 1 AS hop,
+         amount::numeric AS stolen
+  FROM txn WHERE txn_id = 58667
+  UNION ALL
+  -- repeat: later payments out of that account
+  SELECT n.txn_id, n.from_account, n.to_account,
+         n.amount, n.created_at, t.hop + 1,
+         LEAST(n.amount, round(
+           n.amount * t.stolen / o.total_out, 2))
+  FROM trail t
+  JOIN txn n
+    ON  n.from_account = t.to_account
+    AND n.created_at > t.created_at
+    AND n.created_at <= t.created_at
+                        + interval '48 hours'
+  CROSS JOIN LATERAL (
+    SELECT SUM(x.amount) AS total_out FROM txn x
+    WHERE x.from_account = t.to_account
+      AND x.created_at > t.created_at
+      AND x.created_at <= t.created_at
+                          + interval '48 hours') o
+  WHERE t.hop < 6
+) CYCLE to_account SET is_cycle USING path
+SELECT hop, from_account, to_account, stolen
+FROM trail WHERE NOT is_cycle
+ORDER BY hop, created_at;`;
+const PAY = (f, t, a) => `-- one call is one transaction\nSELECT post_transfer(${f}, ${t}, ${a},\n                     'TRANSFER', 'IMPS');`;
+const THEFT = [
+  {b: 'Post the theft', s: 'Ready', sql: "-- before anything happens, the books balance\nSELECT * FROM v_balance_check;\n-- no rows: every balance equals its ledger", say: 'Ravi has ₹2,50,000 in his account. M1 to M5 are accounts opened in the last week. Nothing has happened yet, and the ledger is balanced.'},
+  {b: 'Let M1 split it', s: 'Theft', sql: PAY('ravi', 'm1', 200000) + "\n\n-- the trigger on txn runs the rules at once\nSELECT * FROM detect(ARRAY[ravi, m1],\n              now() - interval '24 hours');", say: 'The theft is one payment, so it is one transaction: a debit for Ravi and a credit for M1. A trigger checks it at once, and M1 gets its first alert.'},
+  {b: 'Collect it at M5', s: 'Split', sql: PAY('m1', 'm2', 70000) + "\n-- then 65000 to m3 and 60000 to m4\n\n-- after each one, the trigger runs the rules\nSELECT * FROM detect(ARRAY[m1, m4],\n              now() - interval '24 hours');", say: 'M1 splits the money into three payments within ten minutes. Three rules have now fired for M1, so its score is 85 and it turns high.'},
+  {b: 'Trace the money', s: 'Collect', sql: PAY('m2', 'm5', 69000) + "\n-- then 64000 from m3 and 59000 from m4\n\nSELECT account_id, risk_score, severity\nFROM v_account_risk;", say: 'The money comes together again at M5. M5 has only 25 points, because it has not moved the money yet. The rules alone would miss it.'},
+  {b: 'Hold the money at M5', s: 'Trace', sql: TRACE_SQL, say: 'We open a case and run one recursive query. It follows the money hop by hop and reaches M5. The grey payment left M3 before the stolen money arrived, so the time rule leaves it out.'},
+  {b: 'Let the thief try the ATM', s: 'Hold', sql: "SELECT record_decision(\n  p_case_id => 1, p_account_id => m5, p_investigator_id => 1,\n  p_type => 'HOLD_AMOUNT', p_amount => 192000,\n  p_reason => 'Traced from Ravi, 3 hops');\n-- adds to held_amount and writes an audit entry", say: 'We hold only the ₹1,92,000 that we traced. The account is not frozen, so an innocent person would still be able to use the rest of their money.'},
+  {b: 'Start again', s: 'ATM', sql: "SELECT post_transfer(m5, cash_out, 48000,\n                     'WITHDRAWAL', 'ATM');\n\n-- ERROR: only 0.00 is available:\n--        192000.00 is on hold", say: 'The thief tries the ATM four times, and the database refuses all four. The money is still in the bank and can go back to Ravi.'}
+];
+const FEED = [['14:02', 'Ravi', 'M1', 200000], ['14:08', 'M1', 'M2', 70000], ['14:10', 'M1', 'M3', 65000], ['14:12', 'M1', 'M4', 60000], ['14:31', 'M2', 'M5', 69000], ['14:34', 'M3', 'M5', 64000], ['14:40', 'M4', 'M5', 59000]];
+let theftStep = 0;
+function theft(el) {
+  document.body.dataset.line = 'red';
+  el.innerHTML = `<div class="band"><div><h1>The theft</h1><p>Seven payments, one recursive query, one hold.</p></div><div class="row" id="steps"></div></div>
+  <div class="stage"><div class="demo"><div id="mm"></div><div class="row"><button class="go" id="next"></button><span class="soft">Sample data</span></div><div id="lists"></div></div><aside>${asideHTML()}</aside></div>`;
+  const draw = fresh => {
+    const k = theftStep, T = THEFT[k], paid = [0, 1, 4, 7, 7, 7, 7][k], all = EDGES.map(e => e.id), mule = k >= 3 ? 60 : k >= 2 ? 25 : 0;
+    const risk = {M1: [0, 25, 85, 85, 85, 85, 85][k], M2: mule, M3: mule, M4: mule, M5: k >= 3 ? 25 : 0};
+    const st = {posted: all.slice(0, paid), stolen: k >= 4 ? all.slice(0, 7) : [], links: k >= 4, held: k >= 5, blocked: k === 6 ? ['e8'] : null, risk};
+    $('#next', el).textContent = T.b;
+    $('#steps', el).innerHTML = THEFT.map((x, i) => `<button data-i="${i}" aria-pressed="${i === k}">${x.s}</button>`).join('');
+    $$('#steps button', el).forEach(b => b.onclick = () => go(+b.dataset.i));
+    const al = Object.entries(risk).filter(a => a[1]);
+    const pays = FEED.slice(0, paid).map(p => [p[0], p[1], p[2], rs(p[3]), 'Posted']);
+    if (k === 6) pays.push(['14:52', 'M5', 'ATM', '4 × ₹48,000', '<strong>Refused</strong>']);
+    $('#lists', el).innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 36px"><div><h3>Payments</h3>${table(['Time', 'From', 'To', 'Amount', 'Result'], pays.reverse().slice(0, 5), [3])}${pays.length ? '' : '<p class="soft">None yet. Post the theft to begin.</p>'}</div><div><h3>Alerts</h3>${table(['Account', 'Score', 'Risk'], al.map(a => [a[0], a[1], `<span class="pill ${level(a[1])}">${level(a[1])}</span>`]), [1])}${al.length ? '' : '<p class="soft">None yet. A trigger adds them as payments post.</p>'}</div></div>`;
+    note(T.say); board(T.sql, k === 4 ? ['FROM trail t', 'n.from_account = t.to_account', 'n.created_at > t.created_at'] : null); $('#mm', el).innerHTML = moneyMap(st);
+    if (k === 4 && fresh) grow(st);
+  };
+  const grow = async st => { const mm = $('#mm', el); for (const h of [1, 2, 3]) { if (theftStep !== 4 || !mm.isConnected) return; const ids = EDGES.filter(e => e.hop <= h).map(e => e.id); mm.innerHTML = moneyMap({...st, stolen: ids, fresh: EDGES.filter(e => e.hop === h).map(e => e.id), links: h === 3}); await wait(900); } };
+  const go = i => { theftStep = i; draw(true); };
+  $('#next', el).onclick = () => go((theftStep + 1) % THEFT.length);
+  draw(false); return {step: go};
+}
+
+/* ---------- side panel: SQL board and notes ---------- */
+const asideHTML = (s = {}) => `<div class="board"><h2>What the database runs <span id="ms">sample</span></h2><pre id="sql" tabindex="0"></pre></div><div class="notes"><h2>Say this</h2><p class="say" id="say">${s.say || ''}</p>${s.q ? `<details><summary>If they ask: ${s.q}</summary><p>${s.a}</p></details>` : ''}</div>`;
+/* key = text that marks the lines to point at while explaining */
+const board = (sql, key, ms) => { $('#sql').innerHTML = paint(sql).split('\n').map(l => key && [].concat(key).some(k => l.replace(/<[^>]+>/g, '').includes(esc(k))) ? `<span class="key">${l}</span>` : l).join('\n'); $('#ms').textContent = ms ? ms + ' ms' : 'sample'; };
+const note = t => { $('#say').textContent = t; };
+function stopPage(el, s) {
+  document.body.dataset.line = s.line;
+  const mine = STOPS.filter(x => x.line === s.line), i = STOPS.indexOf(s), prev = STOPS[i - 1], next = STOPS[i + 1];
+  el.innerHTML = `<div class="band"><div><h1>${s.name}</h1><p>${s.what}</p></div><nav class="strip" aria-label="Stops on the ${LINES[s.line]} line">${mine.map(x => `<a href="#${x.id}" title="${x.name}" aria-label="${x.name}" ${x === s ? 'aria-current="page"' : ''}></a>`).join('')}</nav></div>
+  <div class="stage"><div class="demo" id="demo"></div><aside>${asideHTML(s)}</aside></div>
+  <div class="stops">${prev ? `<a href="#${prev.id}">Back to ${prev.name}</a>` : '<a href="#map">Back to the map</a>'}${next ? `<a href="#${next.id}">Next: ${next.name}</a>` : '<a href="#results">Next: Results</a>'}</div>`;
+  return s.demo($('#demo', el));
+}
+
+/* ---------- demos: each draws into el, shows its SQL with board(), and returns actions for Present ---------- */
+function erDemo(el) {
+  const W = 178, H = 52, bw = 160, bh = 36, pos = n => [TABLES[n][0] * W + 2, TABLES[n][1] * H + 4];
+  const cols = n => TABLES[n][3].split(', ').map(c => { const [name, type, ...f] = c.split(' '); return {name, type, pk: f.includes('*'), uq: f.includes('u'), fk: (f.find(x => x[0] === '>') || '').slice(1)}; });
+  const links = Object.keys(TABLES).flatMap(n => [...new Set(cols(n).filter(c => c.fk && c.fk !== n).map(c => c.fk))].map(t => [n, t]));
+  const path = ([a, b]) => { const [x1, y1] = pos(a), [x2, y2] = pos(b), c = v => v + bw / 2, m = v => v + bh / 2, same = TABLES[a][0] === TABLES[b][0] && Math.abs(TABLES[a][1] - TABLES[b][1]) > 2, row = TABLES[a][1] === TABLES[b][1] && Math.abs(TABLES[a][0] - TABLES[b][0]) > 1;
+    return same ? `M${x1 + bw} ${m(y1)}C${x1 + bw + 26} ${m(y1)} ${x1 + bw + 26} ${m(y2)} ${x2 + bw} ${m(y2)}` : row ? `M${c(x1)} ${m(y1)}C${c(x1)} ${m(y1) + 58} ${c(x2)} ${m(y2) + 58} ${c(x2)} ${m(y2)}` : `M${c(x1)} ${m(y1)}L${c(x2)} ${m(y2)}`; };
+  el.innerHTML = `<div class="row soft"><span>Pick a table.</span><span><svg width="26" height="16" style="vertical-align:-2px"><rect x="1.5" y="1.5" width="23" height="13" fill="none" stroke="#000" stroke-width="2"/></svg> entity</span><span><svg width="26" height="16" style="vertical-align:-2px"><rect x="1" y="1" width="24" height="14" fill="none" stroke="#000" stroke-width="1.5"/><rect x="4" y="4" width="18" height="8" fill="none" stroke="#000" stroke-width="1.5"/></svg> weak entity</span><span><svg width="26" height="16" style="vertical-align:-2px"><rect x="1.5" y="1.5" width="23" height="13" rx="6.5" fill="none" stroke="#000" stroke-width="2"/></svg> many-to-many table</span></div><div class="scroll"><svg id="er" style="display:block;width:100%;min-width:700px" viewBox="0 0 900 408"></svg></div><div id="fields"></div>`;
+  const pick = n => {
+    const near = new Set(links.filter(l => l.includes(n)).flat());
+    $('#er', el).innerHTML = links.map(l => { const hot = l.includes(n); return `<path d="${path(l)}" fill="none" stroke="${hot ? '#7a2a8f' : '#d5dade'}" stroke-width="${hot ? 5 : 2.5}"/>`; }).join('') + Object.keys(TABLES).map(t => { const [x, y] = pos(t), me = t === n, nb = near.has(t), kind = TABLES[t][2];
+      return `<g data-t="${t}" tabindex="0" role="button" aria-label="${t}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="${kind === 'link' ? 17 : 2}" fill="${me ? '#7a2a8f' : nb ? '#f4eaf7' : '#fff'}" stroke="${me || nb ? '#7a2a8f' : '#000'}" stroke-width="2.5"/>${kind === 'weak' ? `<rect x="${x + 4}" y="${y + 4}" width="${bw - 8}" height="${bh - 8}" fill="none" stroke="${me ? '#fff' : nb ? '#7a2a8f' : '#000'}" stroke-width="1.5"/>` : ''}<text x="${x + bw / 2}" y="${y + 24}" text-anchor="middle" font-size="17" font-weight="${me ? 700 : 600}" fill="${me ? '#fff' : '#000'}">${t}</text></g>`; }).join('');
+    $$('#er g', el).forEach(g => { g.onclick = () => pick(g.dataset.t); g.onkeydown = e => { if (e.key === 'Enter') pick(g.dataset.t); }; });
+    const c = cols(n), key = c.filter(x => x.pk).map(x => x.name).join(', ');
+    $('#fields', el).innerHTML = `<h3>${n}</h3><p style="font-size:18px">${c.map(x => x.pk ? `<u style="text-underline-offset:4px;text-decoration-thickness:2px"><strong>${x.name}</strong></u>` : x.name).join(', ')}</p><p class="soft">${key} decides every other column, so the table is in BCNF.${c.some(x => x.fk) ? ` It points to ${[...new Set(c.filter(x => x.fk).map(x => x.fk))].join(', ')}.` : ''}</p>`;
+    const pk = c.filter(x => x.pk);
+    board(`CREATE TABLE ${n} (\n${c.map(x => `  ${x.name} ${x.type}${x.pk && pk.length === 1 ? ' PRIMARY KEY' : ''}${x.uq ? ' UNIQUE' : ''}${x.fk ? ` REFERENCES ${x.fk}` : ''}`).join(',\n')}${pk.length > 1 ? `,\n  PRIMARY KEY (${key})` : ''}\n);`);
+  };
+  pick('account'); return {pick};
+}
+function nfDemo(el) {
+  const S = [
+    {t: 'Messy sheet', n: 'One cell holds two phone numbers, and M1’s holder is written in two rows.', k: [['case_sheet', ['case', 'account', 'holder', 'phones', 'role', 'investigator', 'risk score', 'severity'], [[1, 'M1', 'Arjun', '<mark>98450 11, 97311 40</mark>', 'Mule', 'Kavya', 85, 'HIGH'], [1, 'M5', 'Neha', '96200 77', 'Cash-out', 'Kavya', 25, 'LOW'], [2, 'M1', 'Arjun', '<mark>98450 11, 97311 40</mark>', 'Mule', 'Rohan', 85, 'HIGH']]]], sql: "-- which accounts have two different holders?\nSELECT account, COUNT(DISTINCT holder)\nFROM case_sheet\nGROUP BY account\nHAVING COUNT(DISTINCT holder) > 1;"},
+    {t: '1NF', n: 'Every cell now holds one value. Phone numbers are rows of their own table.', k: [['customer_phone', ['holder', 'phone'], [['Arjun', '98450 11'], ['Arjun', '97311 40'], ['Neha', '96200 77']]], ['case_sheet', ['case', 'account', 'holder', 'role', 'investigator', 'risk score', 'severity'], [[1, 'M1', '<mark>Arjun</mark>', 'Mule', '<mark>Kavya</mark>', 85, 'HIGH'], [1, 'M5', 'Neha', 'Cash-out', '<mark>Kavya</mark>', 25, 'LOW'], [2, 'M1', '<mark>Arjun</mark>', 'Mule', 'Rohan', 85, 'HIGH']]]], sql: "CREATE TABLE customer_phone (\n  customer_id bigint REFERENCES customer,\n  phone_number text REFERENCES phone,\n  PRIMARY KEY (customer_id, phone_number)\n);"},
+    {t: '2NF', n: 'The key was case + account. The holder needs only the account, and the investigator only the case, so each moves to its own table.', k: [['account', ['account', 'holder'], [['M1', 'Arjun'], ['M5', 'Neha']]], ['fraud_case', ['case', 'investigator'], [[1, 'Kavya'], [2, 'Rohan']]], ['case_account', ['case', 'account', 'role', 'risk score', 'severity'], [[1, 'M1', 'Mule', 85, '<mark>HIGH</mark>'], [1, 'M5', 'Cash-out', 25, '<mark>LOW</mark>'], [2, 'M1', 'Mule', 85, '<mark>HIGH</mark>']]]], sql: "-- the case alone decides the investigator\nCREATE TABLE fraud_case (\n  case_id bigint PRIMARY KEY,\n  investigator_id bigint REFERENCES investigator\n);\n\n-- the whole key decides the role\nCREATE TABLE case_account (\n  case_id bigint REFERENCES fraud_case,\n  account_id bigint REFERENCES account,\n  role_in_case text,\n  PRIMARY KEY (case_id, account_id)\n);"},
+    {t: '3NF', n: 'Severity depends on the risk score, not on the key. We stopped storing it, and a view works it out.', k: [['account', ['account', 'holder'], [['M1', 'Arjun'], ['M5', 'Neha']]], ['fraud_case', ['case', 'investigator'], [[1, 'Kavya'], [2, 'Rohan']]], ['case_account', ['case', 'account', 'role', 'risk score'], [[1, 'M1', 'Mule', 85], [1, 'M5', 'Cash-out', 25], [2, 'M1', 'Mule', 85]]]], sql: "-- risk_score decides severity, so severity\n-- is worked out, not stored\nCREATE VIEW v_alert AS\nSELECT alert_id, account_id, risk_score,\n       severity(risk_score) AS severity\nFROM alert;"}];
+  const show = i => {
+    const s = S[i];
+    el.innerHTML = `<div class="row">${S.map((x, j) => `<button data-j="${j}" aria-pressed="${i === j}">${x.t}</button>`).join('')}</div><p style="font-size:19px">${s.n}</p><div style="display:flex;flex-wrap:wrap;gap:20px 40px">${s.k.map(([n, c, r]) => `<div style="flex:1 1 ${c.length > 3 ? '100%' : '200px'}"><h3>${n}</h3>${table(c, r)}</div>`).join('')}</div>${i ? '' : '<div class="row"><button id="fix">Correct M1’s holder in one row only</button></div><div class="out" id="res">Try it, and see what goes wrong when a fact is stored twice.</div>'}`;
+    $$('button[data-j]', el).forEach(b => b.onclick = () => show(+b.dataset.j)); board(s.sql);
+    if (!i) $('#fix', el).onclick = () => { $$('mark', el).forEach(m => m.replaceWith(...m.childNodes)); const td = $('tbody tr td:nth-child(3)', el); td.innerHTML = '<mark>Arjun Rao</mark>'; $('tbody tr:nth-child(3) td:nth-child(3)', el).innerHTML = '<mark>Arjun</mark>'; const r = $('#res', el); r.className = 'out bad'; r.innerHTML = '<strong>Update anomaly.</strong> M1 now has two different holders, and the sheet cannot tell which is right.'; };
+  };
+  show(0); return {show};
+}
+function breakDemo(el) {
+  el.innerHTML = `<div class="scroll"><table><thead><tr><th>Try to</th><th></th><th>What PostgreSQL answers</th></tr></thead><tbody>${BREAKS.map(b => `<tr><td style="width:32%"><strong>${b.t}</strong></td><td style="width:90px"><button data-k="${b.k}">Try</button></td><td id="r-${b.k}" class="soft">Not tried yet</td></tr>`).join('')}</tbody></table></div>`;
+  const run = async k => { const b = await api.attempt(k), r = $('#r-' + k, el); if (!el.isConnected) return; board(b.sql, b.key); r.className = ''; r.innerHTML = `<strong style="color:var(--bad)">Refused.</strong> ${esc(b.err)}<br><span class="soft">Stopped by: ${b.by}</span>`; };
+  $$('button', el).forEach(b => b.onclick = () => run(b.dataset.k)); board(BREAKS[3].sql); return {run};
+}
+function acidDemo(el) {
+  const STEPS = [['BEGIN', 'BEGIN'], ['Lock both accounts', 'FOR UPDATE'], ['Insert the payment', 'INSERT INTO txn'], ['Insert the debit', "'DEBIT'"], ['Insert the credit', "'CREDIT'"], ['Update both balances', 'UPDATE account'], ['COMMIT', 'COMMIT']];
+  let bal = [250000, 12000], busy = false;
+  const SQL = "BEGIN;\nSELECT * FROM account\nWHERE account_id IN (11, 40)\nORDER BY account_id FOR UPDATE;\n\nINSERT INTO txn (from_account, to_account, amount)\nVALUES (11, 40, 5000);\nINSERT INTO ledger_entry VALUES\n  (58668, 1, 11, 'DEBIT', 5000);\nINSERT INTO ledger_entry VALUES\n  (58668, 2, 40, 'CREDIT', 5000);\n\nUPDATE account SET balance = balance - 5000\nWHERE account_id = 11;\nUPDATE account SET balance = balance + 5000\nWHERE account_id = 40;\nCOMMIT;";
+  el.innerHTML = `<div class="row"><button class="go" id="ok">Send ₹5,000</button><button id="cut">Send ₹5,000 and cut the power</button></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px" id="bals"></div><div class="out" id="res">Send a payment and watch its seven steps.</div><ol id="st" style="list-style:none;padding:0;font-size:19px;columns:2 260px"></ol>`;
+  const bals = () => $('#bals', el).innerHTML = [['Ravi', bal[0]], ['Meera Stores', bal[1]], ['Total money', bal[0] + bal[1]]].map(([n, v]) => `<div><p class="soft">${n}</p><p style="font-size:clamp(20px,2.6vw,34px);font-weight:800;line-height:1.1">${rs(v)}</p></div>`).join('');
+  const steps = (n, cut) => $('#st', el).innerHTML = STEPS.map(([t], i) => `<li style="padding:5px 0 5px 34px;position:relative;break-inside:avoid;color:${i < n ? '#000' : '#6b747d'};${cut && i < n ? 'text-decoration:line-through' : ''}"><span style="position:absolute;left:6px;top:10px;width:16px;height:16px;border-radius:50%;border:4px solid ${i < n ? cut ? 'var(--bad)' : 'var(--ok)' : '#cdd2d8'};background:#fff"></span>${t}</li>`).join('');
+  const run = async crash => {
+    if (busy) return; busy = true; const res = $('#res', el), start = [...bal]; res.className = 'out'; res.textContent = 'Running, one step at a time';
+    for (let i = 1; i <= (crash ? 4 : 7); i++) { if (!el.isConnected) return; steps(i); board(SQL, STEPS[i - 1][1]); if (i === 6) { bal = [bal[0] - 5000, bal[1] + 5000]; bals(); } await wait(420); }
+    await api.transfer(crash); if (!el.isConnected) return;
+    if (crash) { bal = start; steps(4, true); board(SQL.split("\nINSERT INTO ledger_entry VALUES\n  (58668, 2")[0] + "\n\n-- the power goes out here, before COMMIT\nROLLBACK;", 'ROLLBACK'); res.className = 'out bad'; res.innerHTML = '<strong>Power cut after the debit, so PostgreSQL rolled back.</strong> The debit is gone, both balances are unchanged and no money was lost.'; } else { res.className = 'out good'; res.innerHTML = '<strong>Committed.</strong> One debit, one credit, and the total is the same as before.'; }
+    bals(); busy = false;
+  };
+  $('#ok', el).onclick = () => run(false); $('#cut', el).onclick = () => run(true); bals(); steps(0); board(SQL); return {run};
+}
+function raceDemo(el) {
+  const done = {}; let busy = false;
+  el.innerHTML = `<div class="row">${Object.entries(RACE).map(([k, r]) => `<button data-m="${k}"${k === 'lock' ? ' class="go"' : ''}>${r.name}</button>`).join('')}</div><div id="grid" style="display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:4px" role="img" aria-label="100 withdrawal requests"></div><p class="soft">Each square is one request for ₹100. The account holds ₹1,000, so only 10 can be right.</p><div id="res"></div>`;
+  const cells = (n, ok, bad) => $('#grid', el).innerHTML = Array.from({length: 100}, (_, i) => `<span style="aspect-ratio:1;background:${i >= n ? '#fff' : i < ok ? bad && i >= 10 ? 'var(--bad)' : 'var(--ok)' : '#aab2ba'};border:2px solid ${i >= n ? '#cdd2d8' : 'transparent'}"></span>`).join('');
+  const rows = () => $('#res', el).innerHTML = table(['', 'Allowed', 'Stored balance', 'Ledger balance', 'Money from nowhere'], Object.entries(RACE).map(([k, r]) => done[k] ? [`<strong>${r.name}</strong>`, r.ok, rs(r.stored), rs(r.ledger), r.made ? `<strong style="color:var(--bad)">${rs(r.made)}</strong>` : '₹0'] : [`<strong>${r.name}</strong>`, '', '', '', '']), [1, 2, 3, 4]);
+  const run = async m => { if (busy) return; busy = true; const r = await api.race(m); if (!el.isConnected) return; board(r.sql, {none: 'SET balance = 900', lock: 'FOR UPDATE', ser: 'ISOLATION LEVEL'}[m]); for (let n = 10; n <= 100; n += 10) { if (!el.isConnected) return; cells(n, r.ok, m === 'none'); await wait(70); } done[m] = 1; rows(); busy = false; };
+  $$('button', el).forEach(b => b.onclick = () => run(b.dataset.m)); cells(0); rows(); board(RACE.lock.sql); return {run, both: async () => { await run('none'); await wait(500); if (el.isConnected) await run('lock'); }};
+}
+function retryDemo(el) {
+  let n = 0, posted = 0; const SQL = "-- the key arrives with the payment\nINSERT INTO idempotency_key (idem_key, request_hash)\nVALUES ('pay-7f3a', md5('11|40|2500|TRANSFER|UPI'))\nON CONFLICT DO NOTHING;\n\n-- nothing inserted? then it is a repeat\nSELECT txn_id, request_hash FROM idempotency_key\nWHERE idem_key = 'pay-7f3a';";
+  el.innerHTML = `<div class="row"><button class="go" id="pay">Pay ₹2,500 to Meera Stores</button><button id="diff">Same key, but ₹9,000</button></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:460px"><div><p class="soft">Requests sent</p><p id="rq" style="font-size:44px;font-weight:800;line-height:1">0</p></div><div><p class="soft">Payments posted</p><p id="po" style="font-size:44px;font-weight:800;line-height:1">0</p></div></div><div id="log"></div>`;
+  const rows = []; const draw = () => { $('#rq', el).textContent = n; $('#po', el).textContent = posted; $('#log', el).innerHTML = rows.length ? table(['Request', 'Key', 'Answer'], rows.slice(-6).reverse()) : '<p class="soft">Tap Pay a few times, as if the network were slow.</p>'; };
+  const pay = async amount => { const me = ++n, r = await api.pay(posted ? 2 : 1, amount); if (!el.isConnected) return; if (r.error) rows.push([me, 'pay-7f3a', `<strong style="color:var(--bad)">Refused.</strong> ${r.error}`]); else { if (!posted) posted = 1; rows.push([me, 'pay-7f3a', rows.some(x => x[2].startsWith('<strong>Payment')) ? `Payment ${r.txn} again, nothing new posted` : `<strong>Payment ${r.txn} posted</strong>`]); } draw(); };
+  $('#pay', el).onclick = () => pay(2500); $('#diff', el).onclick = () => pay(9000); draw(); board(SQL, 'ON CONFLICT'); return {pay};
+}
+function detectDemo(el) {
+  const SQL = "SELECT created_at, to_account, amount,\n       SUM(amount) OVER (\n         PARTITION BY from_account\n         ORDER BY created_at\n         RANGE interval '60 minutes' PRECEDING\n       ) AS sent_in_last_hour\nFROM txn\nWHERE from_account = 12\nORDER BY created_at;";
+  el.innerHTML = `<div class="row">${Object.keys(DETECT).map(k => `<button data-a="${k}">${k}</button>`).join('')}</div><div id="d"></div>`;
+  const show = async k => {
+    const a = await api.detect(k); if (!el.isConnected) return; $$('button', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.a === k)); let sum = 0;
+    const score = a.rules.reduce((t, r) => t + r[1], 0), lv = level(score);
+    $('#d', el).innerHTML = `<p style="font-size:19px">${a.why}</p>${a.rows.length ? `<div style="position:relative;margin:26px 0 8px"><span style="position:absolute;left:80%;top:-24px;bottom:0;border-left:3px solid #000;padding-left:8px;font-weight:700;font-size:15px">80% limit</span>${a.rows.map(([t, to, v]) => { sum += v; const p = sum / a.in * 100; return `<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between;font-size:16px;padding-right:21%"><span>${t} to ${to}</span><strong>${rs(v)}</strong></div><div style="background:var(--zone);height:30px"><div style="width:${Math.min(100, p)}%;height:100%;background:${p >= 80 ? 'var(--bad)' : '#59626b'};color:#fff;font-weight:700;font-size:15px;line-height:32px;padding-left:10px;white-space:nowrap">${rs(sum)} so far</div></div></div>`; }).join('')}</div>` : ''}
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 30px;align-items:end">${table(['Rule that fired', 'Points'], a.rules, [1])}<div style="text-align:right"><p style="font-size:52px;font-weight:800;line-height:1">${score}</p><span class="pill ${lv}">${lv}</span></div></div>`;
+    board(SQL.replace('= 12', '= ' + a.id), ['SUM(amount)', 'RANGE interval']);
+  };
+  $$('button', el).forEach(b => b.onclick = () => show(b.dataset.a)); show('M1'); return {show};
+}
+function traceDemo(el) {
+  let round = 0, rule = true; const R = [['Start', ['e1']], ['Round 1', ['e2', 'e3', 'e4']], ['Round 2', ['e5', 'e6', 'e7']], ['Round 3', ['e8']]], names = {e1: ['Ravi', 'M1', 200000], e2: ['M1', 'M2', 70000], e3: ['M1', 'M3', 65000], e4: ['M1', 'M4', 60000], e5: ['M2', 'M5', 69000], e6: ['M3', 'M5', 64000], e7: ['M4', 'M5', 59000], e8: ['M5', 'ATM', 192000]};
+  el.innerHTML = `<div class="row"><button class="go" id="nx"></button><button id="tr" aria-pressed="true">Time rule on</button><button id="rs">Start again</button></div><div id="mm"></div><div id="rw"></div>`;
+  const draw = fresh => {
+    board(rule ? TRACE_SQL : TRACE_SQL.replace("    AND n.created_at > t.created_at\n", "    -- time rule removed\n"), rule ? ['n.from_account = t.to_account', 'n.created_at > t.created_at'] : 'time rule removed');
+    const ids = R.slice(0, round + 1).flatMap(r => r[1]);
+    $('#nx', el).textContent = round < 3 ? `Run round ${round + 1}` : 'No new rows, so it stops'; $('#nx', el).disabled = round >= 3;
+    $('#tr', el).setAttribute('aria-pressed', rule); $('#tr', el).textContent = rule ? 'Time rule on' : 'Time rule off';
+    $('#mm', el).innerHTML = moneyMap({posted: EDGES.map(e => e.id), stolen: ids, fresh: fresh ? R[round][1] : [], wrong: !rule && round > 1});
+    $('#rw', el).innerHTML = table(['Found in', 'From', 'To', 'Stolen money'], R.slice(0, round + 1).flatMap(([n, l], i) => l.map(e => [n, names[e][0], names[e][1], rs(names[e][2])]).concat(!rule && i === 2 ? [[n, 'M3', '<strong style="color:var(--bad)">Earlier payee, wrongly blamed</strong>', '₹30,000']] : [])).reverse().slice(0, 5), [3]);
+  };
+  $('#nx', el).onclick = () => { round++; draw(true); }; $('#rs', el).onclick = () => { round = 0; draw(true); }; $('#tr', el).onclick = () => { rule = !rule; draw(false); };
+  draw(false); return {};
+}
+function ruleDemo(el) {
+  const RUN = "-- inside run_rule(p_code, p_accounts, p_since)\nSELECT sql_definition INTO v_sql\nFROM detection_rule WHERE rule_code = p_code;\nIF v_sql IS NULL THEN\n  RAISE EXCEPTION 'unknown rule %', p_code;\nEND IF;\nRETURN QUERY EXECUTE v_sql\n  USING p_accounts, p_since;\n\n-- v_sql, the stored text of this rule\n";
+  el.innerHTML = `<div class="row"><select id="rc" aria-label="Rule">${Object.keys(RULES).map(r => `<option>${r}</option>`).join('')}</select><button class="go" id="rn">Run this rule</button><button id="inj">Try an SQL injection</button></div><div class="out" id="res">Pick a rule and run it.</div><div><h3>Rows of detection_rule</h3>${table(['rule_code', 'weight', 'sql_definition'], Object.entries(RULES).map(([k, r]) => [k, k[0] === 'N' ? 25 : 35, `<span class="soft">${esc(r.sql.replace(/\s+/g, ' ').slice(0, 62))}…</span>`]))}</div>`;
+  const code = () => $('#rc', el).value, show = () => board(RUN + RULES[code()].sql, ['RETURN QUERY', 'USING p_accounts']);
+  const run = async () => { show(); const r = await api.rule(code()), o = $('#res', el); if (!el.isConnected) return; o.className = 'out good'; o.innerHTML = r.hits.length ? `<strong>${r.hits.length} accounts:</strong> ${r.hits.join(', ')}` : '<strong>No accounts.</strong> Nobody has withdrawn ₹45,000 to ₹49,999 three times in a day, because the hold stopped M5.'; };
+  $('#rc', el).onchange = show; $('#rn', el).onclick = run;
+  $('#inj', el).onclick = () => { const o = $('#res', el); board("SELECT * FROM run_rule('X''; DROP TABLE txn; --');\n-- ERROR: unknown rule X'; DROP TABLE txn; --"); o.className = 'out bad'; o.innerHTML = '<strong>Refused: unknown rule.</strong> The typed text was only looked up as a code. It never ran, and the payments table is still there.'; };
+  show(); return {run};
+}
+function indexDemo(el) {
+  let busy = false; const IX = "CREATE INDEX txn_from_time\n  ON txn (from_account, created_at);\n\n", Q = "EXPLAIN (ANALYZE, BUFFERS)\nSELECT * FROM txn\nWHERE from_account = 12\n  AND created_at > '2026-12-26 14:02';\n";
+  el.innerHTML = `<div class="row"><button id="no">Without the index</button><button class="go" id="yes">With the index</button></div><div id="tree"></div><div id="bl" style="display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:3px" role="img" aria-label="Blocks of the payments table"></div><div class="out" id="res">Each square is a block of the payments table on disk. Choose how to search it.</div>`;
+  const cells = (read, hit) => $('#bl', el).innerHTML = Array.from({length: 288}, (_, i) => `<span style="aspect-ratio:1;background:${hit.includes(i) ? 'var(--bad)' : i < read ? '#f6b500' : '#e4e7ea'}"></span>`).join('');
+  const tree = on => $('#tree', el).innerHTML = on ? `<svg viewBox="0 0 760 118" style="display:block;width:100%;max-width:760px"><g stroke="#000" stroke-width="3" fill="none"><path d="M380 30L190 60M380 30V60M380 30L570 60" opacity=".25"/><path d="M380 30V60M380 82L470 100" stroke="#d6001c" stroke-width="6"/></g>${[[302, 4, 'root'], [112, 58, 'accounts 1 to 9'], [302, 58, 'accounts 10 to 19'], [492, 58, 'accounts 20 to 29']].map(([x, y, t], i) => `<rect x="${x}" y="${y}" width="156" height="26" fill="${i === 0 || i === 2 ? '#d6001c' : '#fff'}" stroke="#000" stroke-width="2.5"/><text x="${x + 78}" y="${y + 18}" text-anchor="middle" font-size="15" font-weight="700" fill="${i === 0 || i === 2 ? '#fff' : '#000'}">${t}</text>`).join('')}<text x="480" y="112" font-size="15" font-weight="700">leaf: account 12, 14:02 onwards</text></svg>` : '';
+  const HIT = [101, 102], run = async on => { if (busy) return; busy = true; tree(on); board(on ? IX + Q + '\n-- Index Scan using txn_from_time' : 'DROP INDEX txn_from_time;\n\n' + Q + '\n-- Seq Scan on txn: every block is read', on ? 'Index Scan' : 'Seq Scan'); for (let n = 0; n <= (on ? 0 : 288); n += 24) { if (!el.isConnected) return; cells(n, on ? HIT : n >= 104 ? HIT : []); await wait(60); } const o = $('#res', el); o.className = 'out ' + (on ? 'good' : 'bad'); o.innerHTML = on ? '<strong>Three steps down the tree, then two blocks.</strong> The app shows the measured time here.' : '<strong>Every block was read to find two.</strong> The app shows the measured time here.'; busy = false; };
+  $('#no', el).onclick = () => run(false); $('#yes', el).onclick = () => run(true); cells(0, []); board(IX + Q); return {run};
+}
+function rowDemo(el) {
+  const NAMES = {kavya: 'Inspector Kavya', rohan: 'Analyst Rohan', auditor: 'Auditor'};
+  el.innerHTML = `<div class="row">${Object.entries(NAMES).map(([k, n]) => `<button data-w="${k}">${n}</button>`).join('')}</div><p style="font:600 18px/1.5 var(--mono)">SELECT * FROM fraud_case;</p><div id="rows"></div><div class="out" id="res"></div>`;
+  const show = async w => { const c = await api.cases(w); if (!el.isConnected) return; $('#who').value = w; $$('button', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.w === w));
+    $('#rows', el).innerHTML = table(['Case', 'Investigator', 'Account', 'Priority', 'Status'], c.map(x => [x.id, x.by, x.acc, `<span class="pill ${x.p}">${x.p}</span>`, x.s]));
+    $('#res', el).innerHTML = w === 'auditor' ? '<strong>All 3 cases.</strong> The auditor can read everything and change nothing.' : w === 'kavya' ? '<strong>1 of 3 cases.</strong> Kavya cannot even tell that the other two exist.' : '<strong>2 of 3 cases.</strong> Rohan cannot even tell that Kavya’s case exists.';
+    board(`-- Python says who is logged in, nothing more\nSELECT set_config(\n  'app.investigator_id', '${{kavya: 1, rohan: 2, auditor: ''}[w]}', true);\n${w === 'auditor' ? 'SET LOCAL ROLE fraud_auditor;\n' : ''}SELECT * FROM fraud_case;\n\n-- the policy adds the filter by itself\nCREATE POLICY own_cases ON fraud_case\n  USING (investigator_id = NULLIF(current_setting(\n    'app.investigator_id', true), '')::bigint);`, 'USING (investigator_id'); };
+  $$('button', el).forEach(b => b.onclick = () => show(b.dataset.w)); show($('#who').value); return {show};
+}
+/* SHA-256, so the chain below really is computed */
+const sha = s => { const K = [], H = []; let p = 2, k = 0; const fr = x => (x - Math.floor(x)) * 4294967296 | 0; while (k < 64) { let q = true; for (let i = 2; i * i <= p; i++) if (p % i === 0) { q = false; break; } if (q) { if (k < 8) H[k] = fr(Math.sqrt(p)); K[k++] = fr(Math.cbrt(p)); } p++; } const b = [...new TextEncoder().encode(s)], L = b.length * 8; b.push(128); while (b.length % 64 !== 56) b.push(0); for (let i = 7; i >= 0; i--) b.push(Math.floor(L / 2 ** (8 * i)) & 255); const r = (x, n) => x >>> n | x << 32 - n; for (let o = 0; o < b.length; o += 64) { const w = []; for (let i = 0; i < 64; i++) w[i] = i < 16 ? b[o + 4 * i] << 24 | b[o + 4 * i + 1] << 16 | b[o + 4 * i + 2] << 8 | b[o + 4 * i + 3] : (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ w[i - 2] >>> 10) + w[i - 7] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ w[i - 15] >>> 3) + w[i - 16] | 0; let [a, c, d, e, f, g, h, j] = H; for (let i = 0; i < 64; i++) { const t = j + (r(f, 6) ^ r(f, 11) ^ r(f, 25)) + (f & g ^ ~f & h) + K[i] + w[i] | 0, u = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + (a & c ^ a & d ^ c & d) | 0; j = h; h = g; g = f; f = e + t | 0; e = d; d = c; c = a; a = t + u | 0; } [a, c, d, e, f, g, h, j].forEach((v, i) => H[i] = H[i] + v | 0); } return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join(''); };
+function chainDemo(el) {
+  const E = [['Alert raised', 'M1, score 85'], ['Case opened', 'Case 1, Kavya'], ['Money held', 'M5, ₹1,92,000'], ['Note added', 'Called Ravi'], ['Case closed', 'Money returned']];
+  const seal = l => l.reduce((o, e) => { const prev = o.length ? o[o.length - 1].h : ''; o.push({prev, h: sha(prev + '|' + e[0] + '|' + e[1])}); return o; }, []);
+  const stored = seal(E); let now = E.map(e => [...e]), checked = false;
+  const SQL = "-- audit_hash = SHA-256(previous hash + contents)\nSELECT MIN(log_id) AS first_broken_entry\nFROM (\n  SELECT log_id, entry_hash,\n         audit_hash(\n           LAG(entry_hash) OVER (ORDER BY log_id),\n           action, payload, logged_at) AS should_be\n  FROM audit_log) x\nWHERE entry_hash <> should_be;";
+  el.innerHTML = `<div class="row"><button class="go" id="vf">Verify the chain</button><button id="tm">Secretly change entry 3</button></div><div class="scroll"><ol id="ch" style="list-style:none;padding:6px 0;display:flex;align-items:stretch;min-width:690px"></ol></div><p class="soft">In each entry, the first code is the previous entry’s hash and the second is its own.</p><div class="out" id="res">Five entries are in the log. Change one behind the system’s back, then verify.</div>`;
+  const draw = () => { const bad = now.findIndex((e, i) => sha(stored[i].prev + '|' + e[0] + '|' + e[1]) !== stored[i].h);
+    $('#ch', el).innerHTML = now.map((e, i) => { const b = checked && i === bad, after = checked && bad >= 0 && i > bad; return `<li style="flex:1;display:flex;align-items:center"><div style="flex:1;align-self:stretch;border:3px solid ${b ? 'var(--bad)' : '#000'};background:${b ? '#fdeaec' : '#fff'};padding:8px 9px;font-size:16px;color:${after ? '#6b747d' : '#000'}"><span class="soft">Entry ${i + 1}</span><br><strong>${e[0]}</strong><br>${e[1] === E[i][1] ? e[1] : `<mark>${e[1]}</mark>`}<br><span class="soft" style="font:14px/1.6 var(--mono)">${stored[i].prev.slice(0, 7) || 'start'}<br>${stored[i].h.slice(0, 7)}</span></div>${i < 4 ? `<span style="width:14px;height:10px;flex:none;background:${checked && bad >= 0 && i >= bad ? 'repeating-linear-gradient(90deg,var(--bad) 0 4px,#fff 4px 8px)' : '#cf2366'}"></span>` : ''}</li>`; }).join('');
+    $('#tm', el).textContent = now[2][1] === E[2][1] ? 'Secretly change entry 3' : 'Put entry 3 back'; return bad; };
+  const verify = () => { if (!el.isConnected) return; checked = true; const bad = draw(), o = $('#res', el); board(SQL, ['LAG(', 'WHERE entry_hash']); o.className = 'out ' + (bad < 0 ? 'good' : 'bad'); o.innerHTML = bad < 0 ? '<strong>The chain is intact.</strong> Every stored hash matches its contents.' : `<strong>Entry ${bad + 1} was changed.</strong> Its contents no longer give the stored hash, so everything after it is in doubt too.`; };
+  const tamper = () => { checked = false; now[2][1] = now[2][1] === E[2][1] ? 'M5, ₹0' : E[2][1]; draw(); const o = $('#res', el); o.className = 'out'; o.textContent = now[2][1] === E[2][1] ? 'Entry 3 is back to what it was.' : 'Entry 3 now says ₹0 was held. Nothing looks wrong yet. Verify the chain.'; board("-- the owner of the table edits a row by hand\nUPDATE audit_log\nSET payload = jsonb_set(payload, '{amount}', '0')\nWHERE log_id = 3;"); };
+  $('#vf', el).onclick = verify; $('#tm', el).onclick = tamper; draw(); board(SQL); return {verify, tamper};
+}
+function mongoDemo(el) {
+  const PIPE = "db.login_events.aggregate([\n  { $match: { device: { $exists: true } } },\n  { $group: { _id: \"$device\",\n      accounts: { $addToSet: \"$account\" },\n      events: { $sum: 1 } } },\n  { $match: { \"accounts.1\": { $exists: true } } }\n])\n\n-- the result updates account_device in PostgreSQL";
+  const show = v => {
+    const keys = [...new Set(EVENTS.flatMap(Object.keys))], val = x => x === undefined ? '<span style="color:#8b949d">NULL</span>' : esc(typeof x === 'object' ? JSON.stringify(x) : x);
+    el.innerHTML = `<div class="row"><button data-v="docs" aria-pressed="${v === 'docs'}">As documents</button><button data-v="table" aria-pressed="${v === 'table'}">As one SQL table</button><button class="go" id="sd">Find shared devices</button></div>${v === 'docs' ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px">${EVENTS.map(e => `<pre style="margin:0;padding:14px;background:var(--wash);font:15px/1.6 var(--mono);white-space:pre-wrap">${esc(JSON.stringify(e, null, 2)).replace(/&quot;(\w+)&quot;:/g, '<strong>$1</strong>:')}</pre>`).join('')}</div>` : table(keys, EVENTS.map(e => keys.map(k => val(e[k]))))}<div class="out" id="res">${v === 'docs' ? 'Three events, three shapes. Each document has only the fields it needs.' : `<strong>${EVENTS.reduce((n, e) => n + keys.length - Object.keys(e).length, 0)} of ${keys.length * 3} cells are empty,</strong> and every new event type would add more columns.`}</div>`;
+    $$('button[data-v]', el).forEach(b => b.onclick = () => show(b.dataset.v)); $('#sd', el).onclick = find;
+  };
+  const find = async () => { board(PIPE); const [r] = await api.sharedDevices(), o = $('#res', el); if (!el.isConnected) return; o.className = 'out good'; o.innerHTML = `<strong>Device ${r.device} was used by ${r.accounts.join(' and ')}.</strong> Two “different” people, one device. That is a lead for the investigator, not proof.`; };
+  show('docs'); board(PIPE); return {show, find};
+}
+
+/* ---------- results: empty until the scripts have measured something ---------- */
+function results(el) {
+  document.body.dataset.line = 'red';
+  el.innerHTML = `<div class="band"><div><h1>Results</h1><p>Only numbers measured on this laptop appear here.</p></div></div><div class="demo"><div class="out"><strong>Nothing measured yet.</strong> Run scripts/evaluate.py and scripts/explain_study.py, then reload this page.</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 48px"><div><h2>How many mule accounts were caught</h2>${table(['Kind of ring', 'First rules', 'Improved rules'], ['Standard', 'Slow', 'Old accounts', 'Small withdrawals', 'No shared device', 'All together'].map(r => [r, '', '']), [1, 2])}</div><div><h2>Speed</h2>${table(['Query', 'No index', 'With index'], ['Trace a theft', 'Check one payment'].map(r => [r, '', '']), [1, 2])}</div></div></div>`;
+}
+
+/* ---------- present mode: the page changes, runs its demo and shows what to say ---------- */
+const SHOW = [
+  ['map', null, 'This is FraudTrace. A thief takes ₹2,00,000 from Ravi and moves it through five mule accounts in under an hour. The red line is that theft. The coloured lines are the database ideas that catch it.'],
+  ['er-model', a => a.pick('account'), 'We have 19 tables. Account is in the middle, because payments, devices, alerts and cases all point to it.'],
+  ['normal-forms', a => a.show(3), 'We started from one messy sheet and normalised it, so every fact is stored once. Severity is not stored at all. A view works it out from the risk score.'],
+  ['theft', a => a.step(3), 'Now the theft runs. Each payment is one transaction, and a trigger checks every payment as it posts. M1 already has a score of 85.'],
+  ['detection-rules', a => a.show('M1'), 'This is why M1 was flagged. It sent 97.5 percent of the money on within ten minutes. A window function adds that up.'],
+  ['theft', a => a.step(4), 'One recursive query follows the money to M5. M5 has only 25 points, so the rules alone would have missed it.'],
+  ['theft', a => a.step(6), 'We hold only the traced amount. When the thief tries the ATM, the database refuses all four withdrawals.'],
+  ['concurrency', a => a.both(), 'A bank also gets many requests at once. With no lock, 100 withdrawals create money from nowhere. With a row lock, exactly 10 succeed.'],
+  ['row-security', a => a.show('rohan'), 'Kavya and Rohan run the same query, and each sees only their own cases. The database enforces that, not the web page.'],
+  ['audit-chain', async a => { a.tamper(); await wait(900); a.verify(); }, 'Every decision goes into a hash chain. When we change one old entry, the check names it at once.'],
+  ['mongodb-events', a => a.find(), 'Login events have different shapes, so they live in MongoDB. This query finds one device used by two mule accounts.'],
+  ['map', null, 'So one real problem covers design, transactions, queries, security and NoSQL. Which stop would you like to see again?']
+];
+let step = -1, actions = {}, withNotes = true;
+function present(i, notes = withNotes) {
+  withNotes = notes; step = i; const on = i >= 0; $('#present').hidden = !on; document.body.classList.toggle('presenting', on); if (!on) return;
+  const [page, act, say] = SHOW[i];
+  $('#present ol').innerHTML = SHOW.map((_, j) => `<li class="${j <= i ? 'done' : ''}"></li>`).join('');
+  $('#present p').innerHTML = `<strong>Stop ${i + 1} of ${SHOW.length}</strong>${notes ? `<br>${say}` : ''}`;
+  $('#pBack').disabled = i === 0; $('#pNext').disabled = i === SHOW.length - 1;
+  const run = () => act && act(actions); if (location.hash.slice(1) === page) { route(); run(); } else { pending = run; location.hash = page; }
+}
+let pending = null;
+
+/* ---------- router ---------- */
+function route() {
+  const id = location.hash.slice(1) || 'map', el = $('#view'), s = STOPS.find(x => x.id === id); delete document.body.dataset.line;
+  actions = (s ? stopPage(el, s) : id === 'theft' ? theft(el) : id === 'results' ? results(el) : home(el)) || {};
+  $$('header nav a').forEach(a => a.hash.slice(1) === id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0);
+  if (pending) { const p = pending; pending = null; p(); }
+}
+addEventListener('hashchange', route);
+$('#presentBtn').onclick = () => present(0, false); $('#pNext').onclick = () => present(Math.min(step + 1, SHOW.length - 1)); $('#pBack').onclick = () => present(Math.max(step - 1, 0)); $('#pEnd').onclick = () => present(-1);
+$('#notesBtn').onclick = () => { const q = document.body.classList.toggle('quiet'); $('#notesBtn').textContent = q ? 'Show my notes' : 'Hide my notes'; };
+$('#who').onchange = e => actions.show && location.hash === '#row-security' && actions.show(e.target.value);
+addEventListener('keydown', e => { if (step < 0 || /SELECT|INPUT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') $('#pNext').click(); if (e.key === 'ArrowLeft' || e.key === 'PageUp') $('#pBack').click(); if (e.key === 'Escape') present(-1); });
+route();
+</script>
+</body>
+</html>

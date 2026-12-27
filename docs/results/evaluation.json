@@ -1,0 +1,272 @@
+{
+  "date": "26 December 2026",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1360P",
+  "diagnosis": {
+    "payments": 105307,
+    "ring": 189,
+    "ring_high": 167,
+    "ring_medium": 189,
+    "innocent_high": 0,
+    "innocent_medium": 102,
+    "precision": 1.0,
+    "recall_high": 0.8835978835978836,
+    "recall_medium": 1.0,
+    "f1": 0.9382022471910112,
+    "missed": [
+      {
+        "role": "MIDDLE",
+        "score": 35,
+        "rules": "PASS_THROUGH",
+        "accounts": 22
+      }
+    ]
+  },
+  "rings": [
+    {
+      "type": "standard",
+      "name": "Standard",
+      "first": {
+        "ring": 1006,
+        "ring_high": 883,
+        "ring_medium": 1006,
+        "innocent_high": 0,
+        "innocent_medium": 504,
+        "precision": 1.0,
+        "recall_high": 0.8777335984095428,
+        "recall_medium": 1.0,
+        "f1": 0.9348861831656962
+      },
+      "improved": {
+        "ring": 1006,
+        "ring_high": 1006,
+        "ring_medium": 1006,
+        "innocent_high": 0,
+        "innocent_medium": 689,
+        "precision": 1.0,
+        "recall_high": 1.0,
+        "recall_medium": 1.0,
+        "f1": 1.0
+      },
+      "still_missed": []
+    },
+    {
+      "type": "slow",
+      "name": "Slow",
+      "first": {
+        "ring": 1006,
+        "ring_high": 180,
+        "ring_medium": 200,
+        "innocent_high": 0,
+        "innocent_medium": 504,
+        "precision": 1.0,
+        "recall_high": 0.17892644135188868,
+        "recall_medium": 0.1988071570576541,
+        "f1": 0.30354131534569984
+      },
+      "improved": {
+        "ring": 1006,
+        "ring_high": 1006,
+        "ring_medium": 1006,
+        "innocent_high": 0,
+        "innocent_medium": 689,
+        "precision": 1.0,
+        "recall_high": 1.0,
+        "recall_medium": 1.0,
+        "f1": 1.0
+      },
+      "still_missed": []
+    },
+    {
+      "type": "old_accounts",
+      "name": "Old accounts",
+      "first": {
+        "ring": 1026,
+        "ring_high": 336,
+        "ring_medium": 1026,
+        "innocent_high": 0,
+        "innocent_medium": 504,
+        "precision": 1.0,
+        "recall_high": 0.32748538011695905,
+        "recall_medium": 1.0,
+        "f1": 0.4933920704845815
+      },
+      "improved": {
+        "ring": 1026,
+        "ring_high": 837,
+        "ring_medium": 1026,
+        "innocent_high": 0,
+        "innocent_medium": 681,
+        "precision": 1.0,
+        "recall_high": 0.8157894736842105,
+        "recall_medium": 1.0,
+        "f1": 0.898550724637681
+      },
+      "still_missed": [
+        {
+          "role": "MIDDLE",
+          "score": 35,
+          "rules": "PASS_THROUGH",
+          "accounts": 126
+        },
+        {
+          "role": "FIRST",
+          "score": 35,
+          "rules": "PASS_THROUGH",
+          "accounts": 63
+        }
+      ]
+    },
+    {
+      "type": "small_cashout",
+      "name": "Small withdrawals",
+      "first": {
+        "ring": 985,
+        "ring_high": 829,
+        "ring_medium": 966,
+        "innocent_high": 0,
+        "innocent_medium": 504,
+        "precision": 1.0,
+        "recall_high": 0.8416243654822335,
+        "recall_medium": 0.9807106598984772,
+        "f1": 0.9140022050716649
+      },
+      "improved": {
+        "ring": 985,
+        "ring_high": 985,
+        "ring_medium": 985,
+        "innocent_high": 0,
+        "innocent_medium": 690,
+        "precision": 1.0,
+        "recall_high": 1.0,
+        "recall_medium": 1.0,
+        "f1": 1.0
+      },
+      "still_missed": []
+    },
+    {
+      "type": "no_shared_ids",
+      "name": "No shared device",
+      "first": {
+        "ring": 993,
+        "ring_high": 859,
+        "ring_medium": 993,
+        "innocent_high": 0,
+        "innocent_medium": 504,
+        "precision": 1.0,
+        "recall_high": 0.865055387713998,
+        "recall_medium": 1.0,
+        "f1": 0.927645788336933
+      },
+      "improved": {
+        "ring": 993,
+        "ring_high": 993,
+        "ring_medium": 993,
+        "innocent_high": 0,
+        "innocent_medium": 684,
+        "precision": 1.0,
+        "recall_high": 1.0,
+        "recall_medium": 1.0,
+        "f1": 1.0
+      },
+      "still_missed": []
+    },
+    {
+      "type": "all",
+      "name": "All together",
+      "first": {
+        "ring": 1007,
+        "ring_high": 0,
+        "ring_medium": 0,
+        "innocent_high": 0,
+        "innocent_medium": 505,
+        "precision": null,
+        "recall_high": 0.0,
+        "recall_medium": 0.0,
+        "f1": 0
+      },
+      "improved": {
+        "ring": 1007,
+        "ring_high": 0,
+        "ring_medium": 1007,
+        "innocent_high": 0,
+        "innocent_medium": 689,
+        "precision": null,
+        "recall_high": 0.0,
+        "recall_medium": 1.0,
+        "f1": 0
+      },
+      "still_missed": [
+        {
+          "role": "MIDDLE",
+          "score": 35,
+          "rules": "PASS_THROUGH",
+          "accounts": 607
+        },
+        {
+          "role": "FIRST",
+          "score": 35,
+          "rules": "PASS_THROUGH",
+          "accounts": 200
+        },
+        {
+          "role": "COLLECTOR",
+          "score": 35,
+          "rules": "PASS_THROUGH",
+          "accounts": 197
+        },
+        {
+          "role": "COLLECTOR",
+          "score": 50,
+          "rules": "AMOUNT_ZSCORE + PASS_THROUGH",
+          "accounts": 3
+        }
+      ]
+    }
+  ],
+  "seeds": [
+    101,
+    102,
+    103,
+    104,
+    105
+  ],
+  "payments_per_dataset": [
+    104236,
+    105619
+  ],
+  "note": "Seeds 101 to 105 added together, about 105,000 payments each.",
+  "full": {
+    "payments": 1085485,
+    "accounts": 30205,
+    "first": {
+      "ring": 203,
+      "ring_high": 185,
+      "ring_medium": 203,
+      "innocent_high": 0,
+      "innocent_medium": 606,
+      "precision": 1.0,
+      "recall_high": 0.9113300492610837,
+      "recall_medium": 1.0,
+      "f1": 0.9536082474226805
+    },
+    "improved": {
+      "ring": 203,
+      "ring_high": 203,
+      "ring_medium": 203,
+      "innocent_high": 0,
+      "innocent_medium": 641,
+      "precision": 1.0,
+      "recall_high": 1.0,
+      "recall_medium": 1.0,
+      "f1": 1.0
+    },
+    "trace": {
+      "rings": 40,
+      "ring_accounts": 203,
+      "accounts_reached": 203,
+      "rings_fully_reached": 40,
+      "withdrawn": 7711000.0,
+      "withdrawn_traced": 7710999.98
+    }
+  }
+}
